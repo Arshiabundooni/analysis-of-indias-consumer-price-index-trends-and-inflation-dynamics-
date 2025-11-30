@@ -1,0 +1,225 @@
+---
+title: '“Analysis of India’s Consumer Price Index: Trends and Inflation Dynamics”'
+author: " Arshia"
+date: "2025-09-20"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Overview
+
+This R Markdown document provides a structured analysis of India’s Consumer Price Index (CPI) dataset (Base 2010=100). The CPI is a key macroeconomic indicator used to measure inflation and the cost of living. This project involves data import, cleaning, transformation, and statistical analysis to identify patterns in inflation and highlight the categories driving price changes. Each code chunk is accompanied by explanatory notes, ensuring transparency and reproducibility. The knitted HTML file will include all documentation, codes, outputs, tables, and visualisations.
+
+
+# 1. Introduction  
+
+## 1.1 Background  
+The Consumer Price Index (CPI) is one of the most widely used indicators of inflation and cost-of-living changes in an economy. It measures the average change over time in the prices paid by households for a fixed basket of goods and services. The CPI is essential for understanding purchasing power, guiding wage negotiations, designing welfare programs, and informing monetary policy decisions. In the Indian context, the CPI (Base 2012=200) published by the Reserve Bank of India (RBI) provides a standardized and comparable measure of inflation across different periods. Tracking CPI movements helps policymakers, researchers, and businesses assess both short-term economic fluctuations and long-term inflationary trends.  
+
+## 1.2 Problem Statement  
+While the CPI dataset contains valuable information, raw data alone does not directly reveal the underlying inflation dynamics. To extract meaningful insights, the data needs to be cleaned, transformed, and analyzed systematically. The core problem this project addresses is:  
+- How has India’s Consumer Price Index evolved over time?  
+- What are the patterns of inflation (monthly and yearly) in the dataset?  
+- Which categories of goods and services contribute most to inflation trends?  
+Answering these questions provides a comprehensive understanding of inflationary pressures in the Indian economy and highlights the key drivers influencing household consumption costs.  
+
+## 1.3 Objectives of the Report  
+The objectives of this project are as follows:  
+1. **Data Import and Preparation** – Import CPI data from an Excel file and clean it for analysis.  
+2. **Data Processing** – Reshape the dataset into a tidy format, handle missing values, and create time-based variables.  
+3. **Derivation of New Metrics** – Calculate monthly (MoM) and yearly (YoY) inflation rates from the CPI data.  
+4. **Summary Analysis** – Generate descriptive statistics and summary tables to understand inflation patterns across categories.  
+5. **Visualization** – Use line plots, bar charts, and tables to represent trends in CPI and inflation rates.  
+6. **Interpretation** – Identify key findings, discuss the drivers of inflation, and reflect on economic implications.  
+
+Through these steps, the report aims to transform raw CPI data into meaningful insights about inflation dynamics in India, while demonstrating the application of R for reproducible data analysis.  
+
+# 2. Data Source and Description  
+
+## 2.1 Data Source  
+- The dataset used in this report is RBI Table No. 18 – Consumer Price Index (Base 2012=200), published by the **Reserve Bank of India (RBI).  
+- Format: Excel file (`.xlsx`) downloaded from the official RBI database.  
+- The dataset provides monthly CPI values, with 2012 as the base year (index = 200).  
+- Data covers multiple years and includes both overall CPI and disaggregated values by major commodity groups (e.g., Food & Beverages, Clothing & Footwear, Housing, Fuel & Light, Miscellaneous).  
+
+## 2.2 Variables in the dataset
+The dataset contains monthly Consumer Price Index (CPI) information across commodity groups, reported separately for Rural, Urban, and Combined households. The key variables are:  
+
+1. Month  
+   - Time period of observation (e.g., AUG-2025).  
+   - Serves as the time index for analysis.  
+
+2. Commodity Description  
+   - Classification of goods and services included in the CPI basket.  
+   - Hierarchical structure:  
+     - General Index  
+     - Broad groups (e.g., Food & Beverages, Clothing & Footwear, Housing, Fuel & Light, Miscellaneous)  
+     - Sub-groups (e.g., Cereals, Meat & Fish, Milk, Oils & Fats, Vegetables, etc.).  
+
+3. Provisional/Final  
+   - Indicates whether the data for the month is Provisional (initial release, subject to revision) or Final (after revision).  
+
+4. Rural Index & Rural Inflation (%)  
+   - CPI Index for rural households.  
+   - Corresponding inflation rate (%) compared to the previous year.  
+
+5. Urban Index & Urban Inflation (%)  
+   - CPI Index for urban households.  
+   - Corresponding inflation rate (%).  
+
+6. Combined Index & Combined Inflation (%)  
+   - CPI Index for all households (rural + urban).  
+   - Overall inflation rate (%).  
+
+## 2.3 Relevance of Dataset  
+
+The CPI dataset is directly relevant for studying inflation in India as it provides monthly price indices and inflation rates for Rural, Urban, and Combined households. Its detailed breakdown by categories (e.g., Food, Fuel, Housing, Health, Transport) helps identify which sectors drive inflationary trends.  
+
+This distinction between rural and urban indices enables comparison of cost-of-living differences across regions. Since the RBI uses the Combined CPI as the anchor for inflation targeting, the dataset has high policy importance.  
+
+# 3. Setup and Packages  
+
+For this analysis, we use R packages for **data import, cleaning, manipulation, and visualization**. 
+
+```{r load-packages, message=FALSE, warning=FALSE}
+library(readxl)      # To read Excel files
+library(dplyr)       # For data manipulation (filter, group_by, summarise)
+library(tidyr)       # For tidying data (pivot_longer/wider)
+library(ggplot2)     # For visualisations
+library(kableExtra)  # For neat HTML tables
+```
+
+# 4. Data Import
+```{r}
+cpi_data <- read_excel("RBIB Table No. 18 _ Consumer Price Index (Base 2010=100).xlsx", 
+    sheet = "CPI - 2012=100 (All India) (1)")
+
+View(RBIB_Table_No_18_Consumer_Price_Index_Base_2010_100_)
+```
+
+#5.Data Processing and Cleaning
+
+```{r}
+# Rename columns based on cleaned names
+colnames(cpi_data) <- c("year",
+    "commodity_description",
+    "provisional_final",
+    "rural_index",
+    "rural_inflation",
+    "urban_index",
+    "urban_inflation",
+    "combined_index",
+    "combined_inflation")
+
+# Handle missing values: replace "-" with NA
+cpi_data <- cpi_data %>%
+  mutate(across(everything(), ~ ifelse(. == "-", NA, .)))
+
+# Convert index and inflation columns to numeric
+cpi_data <- cpi_data %>%
+  mutate(
+    rural_index = as.numeric(rural_index),
+    rural_inflation = as.numeric(rural_inflation),
+    urban_index = as.numeric(urban_index),
+    urban_inflation = as.numeric(urban_inflation),
+    combined_index = as.numeric(combined_index),
+    combined_inflation = as.numeric(combined_inflation)
+  )
+
+# Create Date column: parse MMM-YYYY from 'year' column to date (first day of month)
+cpi_data <- cpi_data %>%
+  mutate(
+    date = parse_date_time(year, orders = "my"),
+    date = as_date(date)
+  )
+
+# Remove any empty rows (if present)
+cpi_data <- cpi_data %>% filter(!is.na(commodity_description))
+
+# Display cleaned data
+kable(head(cpi_data), caption = "Cleaned Data Preview")
+
+```
+
+6. Data Transformation
+Calculate month-on-month (MoM) inflation rates by sorting by date and commodity, then computing percentage changes.
+
+```{r}
+# Sort by commodity_description and date
+cpi_data <- cpi_data %>%
+  arrange(commodity_description, date)
+
+# Calculate MoM inflation for combined index
+cpi_data <- cpi_data %>%
+  group_by(commodity_description) %>%
+  mutate(
+    combined_mom_inflation = (combined_index - lag(combined_index)) / lag(combined_index) * 100
+  ) %>%
+  ungroup()
+
+# Display transformed data
+kable(head(cpi_data), caption = "Data with MoM Inflation")
+```
+
+7. Summary Statistics and Tables
+Create tables for the latest CPI and inflation by category, and average YoY inflation across years, using commodity_description, combined_index, and combined_inflation
+
+```{r}
+# Table 1: Latest CPI and Inflation by Category (August 2025, Provisional)
+latest_data <- cpi_data %>%
+  filter(date == max(date, na.rm = TRUE)) %>%
+  select(commodity_description, combined_index, combined_inflation)
+
+kable(latest_data, caption = "Latest CPI and YoY Inflation by Category (August 2025)")
+
+# Table 2: Average YoY Inflation by Category
+avg_inflation <- cpi_data %>%
+  group_by(commodity_description) %>%
+  summarise(avg_combined_inflation = mean(combined_inflation, na.rm = TRUE)) %>%
+  arrange(desc(avg_combined_inflation))
+
+kable(avg_inflation, caption = "Average YoY Inflation by Category")
+```
+
+8. Visualisation of CPI and Inflation
+8.1 CPI Trends – line graph of CPI over time.
+```{r}
+# Line graph for General Index CPI
+general_index <- cpi_data %>%
+  filter(commodity_description == "A) General Index")
+
+ggplot(general_index, aes(x = date, y = combined_index)) +
+  geom_line(color = "blue") +
+  labs(title = "Combined CPI Trend Over Time (General Index)",
+       x = "Date", y = "CPI Index") +
+  theme_minimal()
+```
+8.2 YoY Inflation Trends – line graph for inflation rates.
+```{r}
+# YoY Inflation for General Index
+ggplot(general_index, aes(x = date, y = combined_inflation)) +
+  geom_line(color = "red") +
+  labs(title = "YoY Inflation Trend (General Index)",
+       x = "Date", y = "Inflation (%)") +
+  theme_minimal()
+```
+8.3 Category Contribution – bar chart of average inflation by category.
+```{r}
+# Bar chart of average inflation by category
+ggplot(avg_inflation, aes(x = reorder(commodity_description, avg_combined_inflation), y = avg_combined_inflation)) +
+  geom_bar(stat = "identity", fill = "green") +
+  coord_flip() +
+  labs(title = "Average YoY Inflation by Category",
+       x = "Category", y = "Average Inflation (%)") +
+  theme_minimal()
+```
+
+#9. Interpretation and Discussion
+
+The latest data (August 2025) shows a combined CPI of 197 for the General Index with a YoY inflation rate of 2.07%. Oils and fats have high inflation (21.24%), indicating price pressures, while vegetables show negative inflation (-15.92%), likely due to seasonal supply factors. The CPI has risen steadily from 100 in 2012 to 197 in 2025, reflecting moderate inflation. Categories like Personal Care and Effects show consistently high inflation, possibly due to demand or import costs. These trends suggest stable but varied inflation, with food categories significantly impacting household budgets.
+
+#10. Conclusion
+The analysis confirms a rising CPI trend with moderate inflation (2-6% YoY). Food categories, especially oils and fats, drive inflation, while vegetables are volatile. Limitations include missing rural housing data and provisional figures for 2025. Future work could explore correlations with RBI policies or global events like oil price shocks.
